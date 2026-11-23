@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import type {EpisodeEvidence} from '../episode/evidence.ts';
 import type {JevRuntime} from '../runtime/agent.ts';
+import {ExecutionFault} from '../runtime/execution.ts';
 
 export type JevQuery = {
  questions:Record<string,{instructions:string;criteria:Record<string,string>}>;
@@ -63,7 +64,7 @@ export function validateQuestions(questions:JevQuery['questions']) {
  }
 }
 
-export async function analyzeJev(evidence:EpisodeEvidence,config:JevRuntime,query:JevQuery,deadlineAt:number,signal:AbortSignal,toolCallId:string) {
+export async function analyzeJev(evidence:EpisodeEvidence,config:JevRuntime,query:JevQuery,signal:AbortSignal,toolCallId:string) {
  validateQuestions(query?.questions);
  if(!Array.isArray(query.frames)||!query.frames.length||query.frames.some(frame=>!frame||!Number.isInteger(frame.step)||frame.step< -1||!cameras.includes(frame.camera)))throw new Error('frames must name public cameras and saved steps, or -1 for current');
  if(query.context!==undefined&&typeof query.context!=='string')throw new Error('context must be a string');
@@ -89,6 +90,7 @@ export async function analyzeJev(evidence:EpisodeEvidence,config:JevRuntime,quer
  }
  const history=actionHistory(actions);
  const request={model:config.model,state:{policy,instruction:evidence.raw().instruction,caller_context:query.context??'',pending_decision:query.decision??null,frames:images,public_states:[...observations.keys()].map(step=>evidence.state(step)),action_range:query.action_range??null,actions:actions.length?history:null},assets,questions};
+ const deadlineAt=Date.now()+config.requestSeconds*1000;
  const remaining=deadlineAt-Date.now();
  if(remaining<=0)throw new Error('Jev call has no remaining episode time');
  const started=Date.now();
@@ -99,7 +101,12 @@ export async function analyzeJev(evidence:EpisodeEvidence,config:JevRuntime,quer
  const input={frames,action_range:query.action_range??null,action_steps:actions.length,action_runs:history.runs.length,long_context:query.long_context===true};
  const response=await fetch(config.endpoint,{method:'POST',headers,body:JSON.stringify(request),signal:AbortSignal.any([signal,AbortSignal.timeout(Math.max(1,Math.ceil(Math.min(config.requestSeconds*1000,remaining))))])});
  const body=await response.text();const requestId=response.headers.get('X-Router-Request-ID');
- if(!response.ok)throw new Error(JSON.stringify({tool:'jev_analyze',request_id:requestId,status:response.status,upstream_response:body,input}));
+ if(!response.ok){
+  const bodyLimit=response.status===413,contextLimit=response.status===400&&response.headers.get('X-Router-Rejection')==='request_context_limit';
+  throw new ExecutionFault({type:'ConsultationError',code:bodyLimit?'consultation_body_limit':contextLimit?'consultation_context_limit':'consultation_http_error',
+   message:bodyLimit?'Jev rejected the request body size. Select fewer frames for the pending decision.':contextLimit?'Jev rejected the request context size. Select fewer frames or a shorter action range for the pending decision.':`Jev consultation returned HTTP ${response.status}`,
+   consultation:{tool:'jev_analyze',request_id:requestId,status:response.status,upstream_response:body,input}});
+ }
  const result=JSON.parse(body);
  if(typeof result.model!=='string'||!result.answers||Object.keys(result.answers).length!==Object.keys(questions).length||Object.keys(questions).some(key=>!Object.hasOwn(result.answers,key)))throw new Error(`Jev request ${requestId} returned incomplete answers`);
  const answers=Object.fromEntries(Object.entries(query.questions).map(([id,q])=>{
@@ -112,5 +119,5 @@ export async function analyzeJev(evidence:EpisodeEvidence,config:JevRuntime,quer
    sources:{caller_criterion:'Astra-authored candidate text, not a Jev explanation',evidence_selection:'Independent Jev frame-relevance Choice, not validation of the main answer'},
    unresolved:[...(answer.choice==='unknown'?['answer_unknown']:[]),...(evidence.choice==='unknown'?['evidence_unknown']:[])]}];
  }));
- return {source:'Jev model advice; no physical state is certified',request_id:requestId,model:result.model,decision:query.decision??null,observation_step:current,answers,frames,usage:result.usage,elapsed_seconds:(Date.now()-started)/1000};
+ return {source:'Jev model advice; no physical state is certified',request_id:requestId,model:result.model,decision:query.decision??null,observation_step:current,answers,frames,usage:result.usage??null,elapsed_seconds:(Date.now()-started)/1000};
 }

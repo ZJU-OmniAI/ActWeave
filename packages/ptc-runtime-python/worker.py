@@ -16,7 +16,14 @@ if Path("/cap-site").is_dir():
     sys.path.insert(0, "/cap-site")
 from bootstrap import ProtocolChannel, _Namespace, _lossless_json_violation
 from robot_api import RobotAPI, np, math
+from program_flow import ProgramBoundary
 import time
+
+
+class ExecutionError(RuntimeError):
+    def __init__(self, detail):
+        self.detail = detail
+        super().__init__(detail["message"])
 
 
 class PipeChannel(ProtocolChannel):
@@ -52,7 +59,7 @@ async def main():
                 if frame["ok"]:
                     future.set_result(frame["value"])
                 else:
-                    future.set_exception(RuntimeError(frame["message"]))
+                    future.set_exception(ExecutionError(frame["error"]))
             else:
                 await queue.put(frame)
 
@@ -73,6 +80,8 @@ async def main():
         except RuntimeError as exc:
             error_type, member = errors.get(global_name, (RuntimeError, None))
             error = error_type(str(exc))
+            if isinstance(exc, ExecutionError):
+                error.detail = exc.detail
             if member:
                 setattr(error, member, name)
             raise error from exc
@@ -122,8 +131,12 @@ async def main():
             violation = _lossless_json_violation(value)
             if is_dataclass(value) or violation is not None or len(json.dumps(value)) > 1048576:
                 value = repr(value)[:4000]
+        except ProgramBoundary as boundary:
+            value = boundary.value
         except BaseException as exc:
             error = {"kind": "exception", "message": "".join(traceback.format_exception(exc))[-12000:]}
+            if hasattr(exc, "detail"):
+                error["detail"] = exc.detail
         extra = set(asyncio.all_tasks()) - before
         if extra:
             for task in extra:
@@ -133,7 +146,7 @@ async def main():
         image_errors = await namespace["robo"]._flush_images()
         if image_errors:
             message = "Image delivery failed:\n" + "\n".join(image_errors)
-            error = {"kind": "exception", "message": error["message"] + "\n" + message if error else message}
+            error = {**(error or {}), "kind": "exception", "message": error["message"] + "\n" + message if error else message}
         active = None
         channel.send_sync({"type": "done", "cell": frame["cell"], "logs": output.getvalue(),
                            **({"error": error} if error else {"value": value})})

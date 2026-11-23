@@ -1,3 +1,4 @@
+import {programScope,executionError,fault} from '../../src/runtime/execution.ts';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -9,7 +10,7 @@ import type { Context } from '@deepseek-ai/cordis';
 
 export type PythonLaunch = {executable:string;arguments:string[];description:string};
 
-type Active = { id: number; spec: PtcRunSpec; deadline: number; settle: (result: PtcRunResult) => void };
+type Active = { id: number; spec: PtcRunSpec; deadline: number; controller: AbortController; settle: (result: PtcRunResult) => void };
 type Worker = { child: ChildProcess; pipe: Writable; active?: Active; serial: number; closed: Promise<void>; closing?: Promise<void> };
 
 export default class PythonRuntime extends PtcRuntime {
@@ -27,7 +28,7 @@ export default class PythonRuntime extends PtcRuntime {
     return active ? Math.max(0, (active.deadline - performance.now()) / 1000) : null;
   }
   get executionInstructions() {
-    return 'Run persistent Python cells against the predefined robo interface. Imports, arrays, variables and helpers persist within this episode. A cell may combine measurements, actions, numerical-feedback branches and recovery for one or multiple goals. Cell length and model-level observation timing are your choice. Top-level await works; top-level return does not. Await every operation and display. Print selected feedback or leave a trailing expression; non-JSON values use their Python representation, capped at 4000 characters. Image arrays stay in Python. Jev consultation is available only through the separate jev_analyze or transition_observe model tools, not through Python or tools bindings. Its full result returns directly to Astra without creating a cell. SAM3 segmentation and geometry remain available through robo.segment and robo.locate. show/display deliver images only after the cell ends. Use await display(array) or await robo.show(camera); requested images are delivered after the cell. Ordinary errors preserve earlier variables and physical progress. Cancellation or a cell deadline destroys Python memory; physical effects remain. Do not create background tasks or use system, shell or network access.';
+    return 'Run an episode-local conditional Python policy over robo. Persistent variables and functions survive segments. continue_with ends the current segment and executes caller-authored next code without another Astra request; handoff ends it and requests a model decision with dynamic post-segment evidence. Every segment consumes a cell and keeps its deadline. Normal return also returns to Astra. Exceptions or cancellation stop continuation; physical effects survive. Jev runs only after Python or through direct read-only tools, never as an autonomous action selector. Compose Effect Thread contracts over original PyRUA capabilities; retain their actual results and local recovery, while Astra chooses goals, interprets effects and changes methods. Await all operations and do not leave background tasks. Print selected facts; full intermediate output is retained. show/display deliver images at segment end. Do not access hidden state, other files, processes or networks.';
   }
   resolve(request: PtcRunRequest): PtcRunSpec {
     if (request.timeoutMs !== undefined && (request.timeoutMs === null || request.timeoutMs <= 0 || request.timeoutMs > this.config.timeoutMs)) throw new Error('Invalid cell timeout');
@@ -36,10 +37,11 @@ export default class PythonRuntime extends PtcRuntime {
   async release(owner: object) {
     const worker = this.workers.get(owner);
     if (!worker) return;
+    worker.active?.controller.abort(fault('worker_released','Python worker released; physical effects remain'));
     worker.closing ??= (async () => {
-      if (worker.child.exitCode === null && worker.child.signalCode === null) {
+      if (worker.child.pid !== undefined && worker.child.exitCode === null && worker.child.signalCode === null) {
         process.kill(-worker.child.pid!, 'SIGTERM');
-        const timer = setTimeout(() => { if (worker.child.exitCode === null && worker.child.signalCode === null) process.kill(-worker.child.pid!, 'SIGKILL'); }, 2000);
+        const timer = setTimeout(() => { if (worker.child.pid !== undefined && worker.child.exitCode === null && worker.child.signalCode === null) process.kill(-worker.child.pid!, 'SIGKILL'); }, 2000);
         await worker.closed;
         clearTimeout(timer);
       }
@@ -74,18 +76,22 @@ export default class PythonRuntime extends PtcRuntime {
     });
     const pipe = child.stdin!;
     const worker: Worker = { child, pipe, serial: 0, closed: new Promise(resolve => child.once('close', () => resolve())) };
-    pipe.on('error', error => { worker.active?.settle({logs:[],error:{kind:'worker-exit',message:error.message}}); void this.release(owner); });
+    const fail=(kind:'worker-exit'|'protocol',error:unknown)=>{
+      worker.active?.controller.abort(error);
+      worker.active?.settle({logs:[],error:{kind,message:JSON.stringify(executionError(error))}});
+      if(this.workers.get(owner)===worker)void this.release(owner);
+    };
+    pipe.on('error', error => fail('worker-exit',error));
     let stderr = '';
     child.stderr!.on('data', chunk => { stderr = (stderr + chunk).slice(-8000); });
-    child.once('error', error => worker.active?.settle({ logs: [], error: { kind: 'worker-exit', message: error.message } }));
+    child.once('error', error => fail('worker-exit',error));
     child.once('close', (code, signal) => {
       if (this.workers.get(owner) === worker) this.workers.delete(owner);
-      worker.active?.settle({ logs: [], error: { kind: 'worker-exit', message: `Python exited ${code}/${signal}; namespace lost. ${stderr}` } });
+      fail('worker-exit',fault('worker_exit',`Python exited ${code}/${signal}; namespace lost. ${stderr}`));
     });
     createInterface({ input: child.stdout! }).on('line', line => {
       void Promise.resolve().then(() => this.frame(worker, JSON.parse(line))).catch(error => {
-        worker.active?.settle({ logs: [], error: { kind: 'protocol', message: error.message } });
-        void this.release(owner);
+        fail('protocol',error);
       });
     });
     this.workers.set(owner, worker);
@@ -93,6 +99,7 @@ export default class PythonRuntime extends PtcRuntime {
   }
   async frame(worker: Worker, frame: any) {
     const active = worker.active;
+    if (!active && worker.closing) return;
     if (!active || frame.cell !== active.id) throw new Error('Unexpected Python cell response');
     if (frame.type === 'done') {
       active.settle({ logs: [frame.logs], ...(frame.error ? { error: frame.error } : { value: frame.value }) });
@@ -102,9 +109,10 @@ export default class PythonRuntime extends PtcRuntime {
       let reply;
       try {
         if (!fn) throw new Error('Unknown Python tool binding');
-        reply = { ok: true, value: await fn(frame.args) };
+        const value:any=await programScope.run(active.controller.signal,()=>fn(frame.args));
+        reply=value?.execution_error?{ok:false,error:value.execution_error}:{ok:true,value};
       } catch (error) {
-        reply = { ok: false, message: String(error) };
+        reply = { ok: false, error: executionError(error) };
       }
       if (worker.active === active) worker.pipe.write(JSON.stringify({ type: 'reply', id: frame.id, ...reply }) + '\n');
     } else throw new Error('Unknown Python response');
@@ -118,10 +126,18 @@ export default class PythonRuntime extends PtcRuntime {
     let timer: ReturnType<typeof setTimeout>;
     let abort: () => void;
     const result = await new Promise<PtcRunResult>(resolve => {
-      const settle = (value: PtcRunResult) => { clearTimeout(timer); spec.signal?.removeEventListener('abort', abort); worker.active = undefined; resolve(value); };
-      worker.active = { id, spec, deadline: performance.now() + spec.timeoutMs!, settle };
-      abort = () => { settle({ logs: [], error: { kind: 'abort', message: 'Cell cancelled; namespace lost; physical effects remain' } }); void this.release(owner); };
-      timer = setTimeout(() => { settle({ logs: [], error: { kind: 'timeout', message: 'Cell deadline; namespace lost; physical effects remain' } }); void this.release(owner); }, spec.timeoutMs!);
+      let settled=false;
+      const controller=new AbortController();
+      const settle = (value: PtcRunResult) => { if(settled)return;settled=true;clearTimeout(timer); spec.signal?.removeEventListener('abort', abort); worker.active = undefined; resolve(value); };
+      worker.active = { id, spec, controller, deadline: performance.now() + spec.timeoutMs!, settle };
+      const stop=(kind:'abort'|'timeout',code:string,message:string)=>{
+        controller.abort(fault(code,message));
+        const closing=this.release(owner);
+        settle({logs:[],error:{kind,message:JSON.stringify(executionError(controller.signal.reason))}});
+        void closing;
+      };
+      abort=()=>stop('abort','cell_cancelled','Cell cancelled; namespace lost; physical effects remain');
+      timer=setTimeout(()=>stop('timeout','cell_deadline','Cell deadline; namespace lost; physical effects remain'),spec.timeoutMs!);
       if (spec.signal?.aborted) { abort(); return; }
       spec.signal?.addEventListener('abort', abort, { once: true });
       worker.pipe.write(JSON.stringify({ type: 'run', cell: id, program: spec.program, cwd: spec.cwd,

@@ -2,9 +2,10 @@ import {randomUUID} from 'node:crypto';
 import {mkdir,open,rename,rm} from 'node:fs/promises';
 import path from 'node:path';
 import LocalAttachments,{prepareImageFile,type PreparedImageFile} from '@deepseek-ai/dsh-attachment-local';
-import type {SaveImageAttachment} from '@deepseek-ai/dsh-attachment';
+import type {SaveImageAttachment,ImageAttachmentRef} from '@deepseek-ai/dsh-attachment';
 
 export default class Attachments extends LocalAttachments {
+ private sources=new Map<string,Promise<ImageAttachmentRef>>();
  private active=0;
  private waiting:Array<()=>void>=[];
 
@@ -29,6 +30,15 @@ export default class Attachments extends LocalAttachments {
    await rename(temporary,target);
   } finally {await rm(temporary,{force:true});}
   return image.ref;
+ }
+
+ saveSourceImage(source:string,load:()=>SaveImageAttachment|Promise<SaveImageAttachment>) {
+  let saved=this.sources.get(source);
+  if(!saved){
+   saved=Promise.resolve().then(load).then(input=>this.saveImage(input)).catch(error=>{this.sources.delete(source);throw error;});
+   this.sources.set(source,saved);
+  }
+  return saved;
  }
 
  async saveImage(input:SaveImageAttachment) {

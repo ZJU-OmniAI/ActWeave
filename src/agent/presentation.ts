@@ -10,7 +10,7 @@ export class AstraPresentation {
  async pictures(snapshots:Snapshot[]) {
   const images=[];
   for(const item of snapshots)for(const view of item.cameras)images.push({step:view.step,camera:view.camera,
-   attachment:await this.attachments.saveImage({data:Buffer.from(view.png_base64,'base64'),mediaType:'image/png',name:`${view.step}-${view.camera}.png`})});
+   attachment:await this.attachments.saveSourceImage(`live:${view.step}:${view.camera}`,()=>({data:Buffer.from(view.png_base64,'base64'),mediaType:'image/png',name:`${view.step}-${view.camera}.png`}))});
   return images;
  }
  render=(value:any)=>{
@@ -21,7 +21,7 @@ export class AstraPresentation {
  context(transitions:TransitionStore) {return {evidence:this.evidence.context(),transition:transitions.context()};}
  async show(camera:string,step=-1) {
   const view=this.evidence.image(camera,step);
-  const attachment=await this.attachments.saveImage({data:Buffer.from(view.png_base64,'base64'),mediaType:'image/png',name:`${view.step}-${camera}.png`});
+  const attachment=await this.attachments.saveSourceImage(`live:${view.step}:${camera}`,()=>({data:Buffer.from(view.png_base64,'base64'),mediaType:'image/png',name:`${view.step}-${camera}.png`}));
   return {camera,step:view.step,attachment};
  }
  async display(png:string) {

@@ -4,6 +4,10 @@
   "mounts": {
     "numpy": "/absolute/path/to/policy-env/lib/python3.11/site-packages/numpy",
     "numpy.libs": "/absolute/path/to/policy-env/lib/python3.11/site-packages/numpy.libs",
+    "scipy": "/absolute/path/to/policy-env/lib/python3.11/site-packages/scipy",
+    "scipy.libs": "/absolute/path/to/policy-env/lib/python3.11/site-packages/scipy.libs",
+    "cv2": "/absolute/path/to/policy-env/lib/python3.11/site-packages/cv2",
+    "opencv_python_headless.libs": "/absolute/path/to/policy-env/lib/python3.11/site-packages/opencv_python_headless.libs",
     "PIL": "/absolute/path/to/policy-env/lib/python3.11/site-packages/PIL",
     "pillow.libs": "/absolute/path/to/policy-env/lib/python3.11/site-packages/pillow.libs"
   }
