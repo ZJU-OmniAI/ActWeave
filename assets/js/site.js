@@ -84,17 +84,12 @@
   reducedMotion.addEventListener('change', updateTilt);
   finePointer.addEventListener('change', updateTilt);
   const technologies = [
-    {name:'GPT-6 Astra',role:'Planning and recovery',icon:'intent',color:'intent',description:'Interprets the task and current evidence, chooses a manipulation method, and writes executable programs. It decides when to observe, refine a target, or change the operation.'},
-    {name:'Effect Thread',role:'Operation structure',icon:'link',color:'intent',description:'Gives a physical operation a persistent identity and revision. Its intent, assumptions, expected effects, and preserved relations remain linked to execution and observation across decisions.'},
-    {name:'Persistent Python',role:'Program execution',icon:'code',color:'intent',description:'Runs geometric computations, robot actions, and numerical-feedback branches in persistent cells. Variables and helpers carry forward so programs can build on earlier measurements and execution.'},
-    {name:'SAM3',role:'Object segmentation',icon:'camera',color:'intent',description:'Selects objects in public RGB observations using text, points, or bounding boxes. The resulting masks provide image evidence for geometric measurement in the current scene.'},
-    {name:'Spatial Geometry',role:'Geometric grounding',icon:'grid',color:'intent',description:'Uses camera calibration, image masks, and multiple views to measure object geometry and functional features. Fits, rays, and residuals retain their source observations.'},
-    {name:'Hand-Object Bindings',role:'Object-centered targets',icon:'link',color:'intent',description:'Connects measured object features to the gripper frame. Object-space goals become candidate robot poses, while new measurements can be compared with the bound geometric prediction.'},
-    {name:'Motion Control',role:'Planning and execution',icon:'intent',color:'intent',description:'Combines calibrated kinematics, inverse-kinematics solutions, Cartesian or joint paths, and gripper commands. Actual endpoints, progress, and errors return to the calling program.'},
-    {name:'Execution Evidence',role:'Receipts and observations',icon:'layers',color:'intent',description:'Associates measurements and physical calls with their programs and operations. Original frames, execution intervals, errors, and relevant history form the evidence for the next decision.'},
-    {name:'Jev',role:'Visual interpretation',icon:'eye',color:'intent',description:'Answers visual questions using selected original images and operation evidence. Its judgments return to Astra, alongside numerical feedback, to inform effect reconciliation.'},
-    {name:'Demonstrations & Experience',role:'Method references',icon:'camera',color:'intent',description:'Provides curated training-video references and recorded manipulation guidance. Astra can inspect contact regions, hand roles, and operation stages, then adapt the method to the current scene.'},
-    {name:'DeepSeek Harness',role:'Agent runtime',icon:'layers',color:'intent',description:'Connects model calls, tools, persistent sessions, attachments, and Python execution. It carries programs and their returned evidence through the online Agent loop.'}
+    {name:'Astra',role:'Online decisions',icon:'intent',color:'intent',description:'Chooses which objects to act on, writes programs, and revises them when the observed effects differ from the plan.'},
+    {name:'Effect Thread',role:'Operation identity',icon:'link',color:'intent',description:'Keeps the goal, assumptions, and expected effects linked to the program and evidence as the operation is revised.'},
+    {name:'Persistent Python',role:'Program execution',icon:'code',color:'program',description:'Runs conditional programs over one or more operations. Variables and functions carry across program segments within the episode.'},
+    {name:'Execution Evidence',role:'Action records',icon:'layers',color:'evidence',description:'Links actual action steps, measurements, and errors to the program and operation revision that produced them.'},
+    {name:'Visual Review',role:'Effect interpretation',icon:'eye',color:'evidence',description:'Brings source frames and relevant action records together when Astra needs to check an effect before deciding what to do next.'},
+    {name:'Episode Context',role:'Task and observations',icon:'camera',color:'intent',description:'Starts each episode with the official task description, current RGB views, and public robot state.'}
   ];
   document.getElementById('technology-cards').innerHTML = [...technologies, ...technologies].map((item, position) => `<article class="swiper-slide tech-card" data-index="${position % technologies.length}" style="--tech-color:var(--${item.color})"><span class="tech-category">${item.role}</span><div class="tech-symbol"><svg aria-hidden="true"><use href="#i-${item.icon}"/></svg></div><h3>${item.name}</h3><p>${item.description}</p></article>`).join('');
   const carousel = new Swiper('#technology-carousel', {
@@ -178,12 +173,11 @@
   document.addEventListener('visibilitychange', updateMedia);
   updateCase(0);
   const results = [
-    {dimension:'Generalization',sr:[20.83,45.83],score:[23.75,49.58]},
-    {dimension:'Precision',sr:[25.00,31.25],score:[32.81,40.78]},
-    {dimension:'Long-Horizon',sr:[25.00,25.00],score:[42.81,49.22]},
-    {dimension:'Memory',sr:[75.00,83.33],score:[76.25,83.33]},
-    {dimension:'Open',sr:[59.38,53.13],score:[61.41,54.53]},
-    {dimension:'Overall',sr:[41.04,47.71],score:[47.41,55.49]}
+    {dimension:'Generalization',sr:[20.83,68.75],score:[23.75,72.19]},
+    {dimension:'Precision',sr:[25.00,53.13],score:[32.81,58.13]},
+    {dimension:'Long-Horizon',sr:[25.00,65.63],score:[42.81,75.47]},
+    {dimension:'Memory',sr:[75.00,100.00],score:[76.25,100.00]},
+    {dimension:'Overall',sr:[36.46,71.88],score:[43.91,76.45]}
   ];
   const resultCharts = document.querySelectorAll('.result-chart');
   resultCharts.forEach(chart => {

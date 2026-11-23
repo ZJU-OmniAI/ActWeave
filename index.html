@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ActWeave: Effect-Threaded Programming for Embodied Control. Connecting operation intent, executable programs, and physical effect evidence.">
   <title>ActWeave</title>
-  <link rel="icon" href="assets/media/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/media/logo.png" type="image/png">
   <script src="assets/js/theme.js"></script>
   <link rel="stylesheet" href="assets/vendor/swiper/swiper-bundle.min.css">
   <link rel="stylesheet" href="assets/vendor/elastistack/component.css">
@@ -30,7 +30,7 @@
   </defs></svg>
   <a class="skip-link" href="#overview">Skip to content</a>
   <aside class="rail" aria-label="Page navigation">
-    <a class="wordmark" href="#overview" aria-label="ActWeave home"><img class="logo-light" src="assets/media/logo.svg" width="64" height="64" alt=""><img class="logo-dark" src="assets/media/actweave-icon-theme-dark.svg" width="64" height="64" alt=""></a>
+    <a class="wordmark" href="#overview" aria-label="ActWeave home"><img class="logo-light" src="assets/media/logo.png" width="64" height="64" alt=""><img class="logo-dark" src="assets/media/logo-dark.png" width="64" height="64" alt=""></a>
     <nav>
       <a class="rail-link active" href="#overview" aria-current="location"><svg aria-hidden="true"><use href="#i-grid"/></svg><span>Overview</span></a>
       <a class="rail-link" href="#method"><svg aria-hidden="true"><use href="#i-link"/></svg><span>Method</span></a>
@@ -67,7 +67,7 @@
         </article>
         <article class="method-card tilt-surface" data-phase="1" tabindex="0" role="button" aria-pressed="false" aria-labelledby="binding-title" style="--stage-color:var(--program);--stage-soft:var(--program-soft)">
           <svg class="method-icon" aria-hidden="true"><use href="#i-code"/></svg><h3 id="binding-title">Execution Binding</h3>
-          <p>Ground object and functional-point geometry in current measurements. Hand-object bindings translate object goals into robot motion targets; persistent Python composes geometry, motion, and numerical branches. Execution intervals, endpoints, and errors remain linked to their operation.</p>
+          <p>Use current observations to establish object and functional-point geometry, then turn object goals into executable programs. One program can advance several operations, while each operation's execution records and observations stay linked to its Effect Thread revision.</p>
         </article>
         <article class="method-card tilt-surface" data-phase="2" tabindex="0" role="button" aria-pressed="false" aria-labelledby="reconciliation-title" style="--stage-color:var(--evidence);--stage-soft:var(--evidence-soft)">
           <svg class="method-icon" aria-hidden="true"><use href="#i-eye"/></svg><h3 id="reconciliation-title">Effect Reconciliation</h3>
@@ -78,13 +78,13 @@
     </section>
     <section id="results" class="content-section">
       <div class="section-heading"><h2>Results</h2></div>
-      <p class="results-intro">On a fixed 168-case evaluation spanning <strong>all 42 RoboDojo tasks and five capability dimensions</strong>, ActWeave achieves <strong>47.71% SR</strong> and <strong>55.49 Score</strong>, improving over Baseline by <strong>6.67 percentage points</strong> and <strong>8.08 points</strong>, respectively.</p>
+      <p class="results-intro">In a local RoboDojo evaluation covering <strong>136 episodes across 34 non-Open tasks</strong>, ActWeave achieves <strong>71.88% SR</strong> and <strong>76.45 Score</strong>, compared with 36.46% SR and 43.91 Score for Baseline.</p>
       <div class="results-charts">
         <article class="result-chart" data-metric="sr" aria-labelledby="sr-title"><h3 id="sr-title">SR (%)</h3><div class="result-rows"></div><div class="result-axis" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></article>
         <article class="result-chart result-chart-reverse" data-metric="score" aria-labelledby="score-title"><h3 id="score-title">Score (0&ndash;100)</h3><div class="result-rows"></div><div class="result-axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div></article>
       </div>
       <ul class="results-legend" aria-label="Chart legend"><li><span class="baseline-swatch" aria-hidden="true"></span>Baseline</li><li><span class="actweave-swatch" aria-hidden="true"></span>ActWeave</li></ul>
-      <p class="results-note">Both methods use the same four fixed seed-0 cases per task, including two standard and two randomized cases for Generalization. <strong>We will report results on the full 2,100-case evaluation, covering 50 cases per task, in a future update.</strong></p>
+      <p class="results-note">Both methods use the same four fixed seed-0 cases per task, including two standard and two randomized cases for Generalization. <strong>We will report results on the full 1,700-case non-Open evaluation, covering 50 cases per task, in a future update.</strong></p>
     </section>
     <section id="cases" class="content-section">
       <div class="section-heading"><h2>Cases</h2></div>
@@ -97,6 +97,7 @@
       <div class="section-heading"><h2>Agent components</h2></div>
       <div class="technology-orbit"><div class="orbit-ring" aria-hidden="true"></div><div class="swiper" id="technology-carousel" aria-label="Agent components"><div class="swiper-wrapper" id="technology-cards"></div></div></div>
     </section>
+    <footer class="site-acknowledgements"><p>We thank the <a href="https://github.com/DAGroup-PKU/PyRUA-Lean">PyRUA-RSI</a> contributors for the open-source manipulation code reused and adapted in ActWeave's tool layer.</p></footer>
   </main>
   <script src="assets/vendor/swiper/swiper-bundle.min.js"></script>
   <script src="assets/vendor/elastistack/modernizr.custom.js"></script>
