@@ -80,11 +80,25 @@ class Service:
 
     def dispatch(self, method, args):
         if method == 'skills':
-            return {name: {'query': spec['query'], 'action': spec['action'], 'inputs': spec['inputs'],
-                           'initialization': spec.get('initialization', [])}
-                    for name, spec in CATALOG.items()}
+            return {
+                name: {
+                    'summary': spec['summary'],
+                    **({'default_mode': spec['default_mode']} if spec.get('default_mode') else {}),
+                    'modes': {
+                        mode: {
+                            'summary': mspec['summary'],
+                            'query': mspec['query'],
+                            'action': mspec['action'],
+                            'inputs': mspec['inputs'],
+                            'initialization': mspec.get('initialization', []),
+                        }
+                        for mode, mspec in spec['modes'].items()
+                    },
+                }
+                for name, spec in CATALOG.items()
+            }
         if method == 'open_library':
-            return self.libraries.open(args['group'], args.get('inputs', {}))
+            return self.libraries.open(args['group'], args.get('inputs', {}), args.get('mode'))
         if method == 'inspect':
             return self.libraries.call(args['library'], args['function'], args.get('arguments', {}), 'query')
         if method == 'read_value':
@@ -93,13 +107,7 @@ class Service:
                     'source_native_step': self.libraries.values.origins[reference['$ref']],
                     'read_native_step': self.environment.step_count}
         if method == 'library_value':
-            _, namespace = self.libraries.contexts[args['library']]
-            name = args['name']
-            if name.startswith('_') or name in ('robo', 'np', 'math', 'time', 'cv2', 're'):
-                raise ValueError('Select a public library data value')
-            value = namespace[name]
-            if callable(value) or inspect.ismodule(value):
-                raise ValueError('Select data rather than executable library internals')
+            value = self.libraries.value(args['library'], args['name'])
             return self.libraries.values.retain(value, self.environment.step_count)
         if method == 'validate_contract':
             return self.validate(args['contract'])

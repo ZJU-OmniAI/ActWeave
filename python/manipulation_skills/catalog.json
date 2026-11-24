@@ -1,0 +1,892 @@
+{
+  "pick_and_place": {
+    "summary": "Tabletop rigid-body grasping, stacking, covering, rim-vessel transfer, upright ordering, and open-vocabulary pickup.",
+    "default_mode": null,
+    "modes": {
+      "block_stacking": {
+        "summary": "Multi-view tabletop block detection, clustering, precision top-grasp, and vertical stacking.",
+        "query": [
+          "workspace_info",
+          "scan_blocks",
+          "cluster_blocks",
+          "measure_block",
+          "refine_block_wrist"
+        ],
+        "action": [
+          "pick_block",
+          "place_block",
+          "step_aside"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "color_ordered_stacking": {
+        "summary": "Color-segmented tabletop block detection, wrist refinement, and ordered vertical stacking.",
+        "query": [
+          "workspace_info",
+          "find_colored_blocks",
+          "refine_colored_block"
+        ],
+        "action": [
+          "pick_colored_block",
+          "place_colored_block",
+          "detect_all_colored"
+        ],
+        "inputs": {
+          "color_order": []
+        },
+        "initialization": []
+      },
+      "shell_covering": {
+        "summary": "Tabletop block and hollow cover-shell detection, refinement, and centered covering placement.",
+        "query": [
+          "workspace_info",
+          "detect_base_blocks",
+          "detect_covers",
+          "refine_cover"
+        ],
+        "action": [
+          "pick_and_place_cover"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "structural_stacking": {
+        "summary": "Multi-tier structural assembly with vertical pillars, horizontal bridge plates, and top caps.",
+        "query": [
+          "workspace_info",
+          "detect_bright_supports",
+          "locate_part",
+          "valid_side_region",
+          "verify_support",
+          "survey_supports"
+        ],
+        "action": [
+          "grasp_part",
+          "place_part",
+          "lift_clear",
+          "step_aside",
+          "locate_side_part"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "rim_stacking": {
+        "summary": "Nesting and stacking of open-rim concave vessels with rim grasping, bimanual relay, and top realignment.",
+        "query": [
+          "workspace_info",
+          "configure_stack",
+          "detect_vessels_head",
+          "estimate_vessel_models",
+          "plan_staging_spot",
+          "select_arm"
+        ],
+        "action": [
+          "classify_vessels",
+          "update_stack",
+          "transfer_vessel",
+          "relay_vessel",
+          "realign_top_vessel",
+          "clear_arms",
+          "measure_stack"
+        ],
+        "inputs": {},
+        "initialization": [
+          "classify_vessels",
+          "configure_stack"
+        ]
+      },
+      "upright_ordering": {
+        "summary": "Multi-view size ranking and clutter-aware placement of upright cylindrical or contoured figures.",
+        "query": [
+          "workspace_info",
+          "configure_profile",
+          "sweep_upright_objects",
+          "rank_by_size",
+          "build_clutter_map",
+          "grasp_geometry"
+        ],
+        "action": [
+          "inspect_top_down",
+          "inspect_oblique",
+          "pick_upright",
+          "place_upright",
+          "verify_upright"
+        ],
+        "inputs": {},
+        "initialization": [
+          "configure_profile"
+        ]
+      },
+      "open_pickup": {
+        "summary": "Open-vocabulary target localization via prompt ladders, multi-view clustering, adaptive pickup, and lift.",
+        "query": [
+          "workspace_info",
+          "prompt_variants",
+          "scan_candidates",
+          "cluster_candidates",
+          "refine_candidate",
+          "relocate_candidate",
+          "score_reading"
+        ],
+        "action": [
+          "attempt_pickup",
+          "put_down"
+        ],
+        "inputs": {
+          "target_name": null,
+          "lift_height": null
+        },
+        "initialization": []
+      }
+    }
+  },
+  "container_sorting": {
+    "summary": "Multi-object scanning, walled-container sorting, wall/rim recovery, dense box packing, slotted case storage, tray sweeping, and demonstration-ordered sorting.",
+    "default_mode": null,
+    "modes": {
+      "category_binning": {
+        "summary": "Multi-bin category scanning, persistent object tracking, and wall-safe bin placement.",
+        "query": [
+          "workspace_info",
+          "scan_items",
+          "best_category"
+        ],
+        "action": [
+          "grasp_item",
+          "place_in_bin",
+          "put_down_item"
+        ],
+        "inputs": {},
+        "initialization": [
+          "scan_items updates episode-local tracks; read tracks via workspace_info() or library_value('tracks') to select targets."
+        ]
+      },
+      "boundary_recovery": {
+        "summary": "Detection and recovery of objects resting against front container walls or perched on container rims.",
+        "query": [
+          "workspace_info",
+          "check_wall_risk",
+          "detect_rim_items",
+          "detect_wall_items"
+        ],
+        "action": [
+          "drag_from_wall",
+          "push_into_bin",
+          "retrieve_wall_item"
+        ],
+        "inputs": {
+          "categories": []
+        },
+        "initialization": []
+      },
+      "dense_packing": {
+        "summary": "Walled-box pose fitting, corridor-aware narrow-side grasping, bimanual handover, and compact multi-object packing.",
+        "query": [
+          "workspace_info",
+          "configure_box",
+          "locate_category"
+        ],
+        "action": [
+          "pick_object",
+          "carry_and_pack",
+          "pack_flexible",
+          "take_over_object",
+          "relocate_reachable",
+          "put_down_object",
+          "measure_container_all",
+          "measure_container_head",
+          "refine_object_wrist",
+          "detect_objects"
+        ],
+        "inputs": {},
+        "initialization": [
+          "configure_box"
+        ]
+      },
+      "slotted_case": {
+        "summary": "Elongated tool localization, obstacle parking, staged carries, and fitted-slot placement into partitioned cases.",
+        "query": [
+          "workspace_info",
+          "sight_item",
+          "item_center",
+          "select_pick_pitch",
+          "staging_pose",
+          "plan_hover_route"
+        ],
+        "action": [
+          "place_direct",
+          "place_staged",
+          "place_upright_staged",
+          "place_low_hover",
+          "park_obstacle",
+          "park_obstacle_fast"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "bin_disposal": {
+        "summary": "Upright cylinder/bottle scanning, grasp planning, middle-table relay, and deep-bin disposal.",
+        "query": [
+          "workspace_info",
+          "scan_items",
+          "plan_grasp",
+          "carry_heights"
+        ],
+        "action": [
+          "inspect_and_measure",
+          "execute_grasp",
+          "drop_into_bin",
+          "stage_center",
+          "handle_item"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "scoop_transfer": {
+        "summary": "Open-mouth scoop/tray contour fitting, tabletop small-object arrival detection, and drop-into-tray transfer.",
+        "query": [
+          "workspace_info",
+          "fit_tray",
+          "detect_table_items",
+          "detect_new_arrivals",
+          "filter_non_gripper"
+        ],
+        "action": [
+          "top_grasp_item",
+          "pick_small_item",
+          "drop_into_tray"
+        ],
+        "inputs": {
+          "tray_center": [
+            -0.1,
+            -0.1
+          ],
+          "tray_angle": 0.0,
+          "adaptive_surface": false
+        },
+        "initialization": []
+      },
+      "sequence_sorting": {
+        "summary": "Demonstration observation via frame differencing, cross-zone object matching, and ordered bin transfer.",
+        "query": [
+          "workspace_info",
+          "match_demonstrated",
+          "detect_far_items",
+          "detect_near_items",
+          "estimate_item_height"
+        ],
+        "action": [
+          "observe_demonstration",
+          "watch_demonstration",
+          "pick_item",
+          "place_in_bin",
+          "handover_item",
+          "cross_place_item"
+        ],
+        "inputs": {},
+        "initialization": [
+          "observe_demonstration",
+          "match_demonstrated"
+        ]
+      }
+    }
+  },
+  "axial_insertion": {
+    "summary": "Precision axial insertion into hole arrays, deep narrow receptacles, multi-cavity trays, and peg stacks.",
+    "default_mode": null,
+    "modes": {
+      "hole_array": {
+        "summary": "Multi-hole rack grid fitting, cylindrical rod localization, conflict checking, and vertical insertion.",
+        "query": [
+          "workspace_info",
+          "detect_hole_array",
+          "hole_position",
+          "detect_cylinders_head",
+          "detect_cylinders_camera",
+          "score_cylinder",
+          "cylinder_center",
+          "check_hole_conflict",
+          "insertion_seat_z"
+        ],
+        "action": [
+          "pick_and_insert_axial"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "deep_receptacle": {
+        "summary": "Bimanual receptacle stabilization, slender rod grasping, reach-recovery dragging, and upright insertion.",
+        "query": [
+          "workspace_info",
+          "estimate_receptacle",
+          "detect_slender_items",
+          "detect_lying_items",
+          "clear_grasp_offset",
+          "check_rail_conflict"
+        ],
+        "action": [
+          "stabilize_receptacle",
+          "release_receptacle",
+          "try_top_grasp",
+          "drag_closer",
+          "insert_slender_item",
+          "relocate_right_side",
+          "push_item_aside",
+          "reacquire_receptacle"
+        ],
+        "inputs": {
+          "working_arm": "left"
+        },
+        "initialization": []
+      },
+      "cavity_tray": {
+        "summary": "Multi-cavity tray detection, convex ovoid grasping, seated placement, high-seat recovery, and hinged tray closing. Required input: support_arm ('left' or 'right', the arm on the tray's side).",
+        "query": [
+          "workspace_info",
+          "detect_tray_head",
+          "detect_ovoids",
+          "detect_tray_blobs",
+          "detect_table_ovoids",
+          "plan_grasp_yaw"
+        ],
+        "action": [
+          "grasp_ovoid",
+          "carry_ovoid",
+          "place_in_cavity",
+          "reseat_high_item",
+          "press_seat",
+          "close_tray_lid"
+        ],
+        "inputs": {
+          "support_arm": null
+        },
+        "initialization": []
+      },
+      "peg_stacking": {
+        "summary": "Multi-peg base fitting, shape classification, symmetry-aware grasping, peg placement, and layer compression.",
+        "query": [
+          "workspace_info",
+          "configure_peg_stack",
+          "fit_peg_base",
+          "refit_peg_base",
+          "survey_pieces",
+          "candidate_assignments",
+          "grasp_options",
+          "place_yaws"
+        ],
+        "action": [
+          "pick_piece",
+          "place_on_peg",
+          "put_down_piece",
+          "compress_stack",
+          "clear_other_arm"
+        ],
+        "inputs": {},
+        "initialization": [
+          "configure_peg_stack"
+        ]
+      }
+    }
+  },
+  "precision_mating": {
+    "summary": "Tight-clearance insertion of thin discs into slots, multi-prong plugs into sockets, keyed blades into keyholes, and threaded nuts onto bolts.",
+    "default_mode": null,
+    "modes": {
+      "thin_slot": {
+        "summary": "Thin-slot localization, standing-disc grasping, vertical/angled slot insertion, handover, and flat-disc recovery.",
+        "query": [
+          "workspace_info",
+          "locate_slot_receptacle",
+          "detect_slot",
+          "locate_disc_head",
+          "locate_disc_wrist",
+          "locate_flat_disc_head"
+        ],
+        "action": [
+          "pick_upright_disc",
+          "carry_clear",
+          "inspect_slot_above",
+          "inspect_slot_straight",
+          "insert_vertical",
+          "handover_disc",
+          "insert_angled",
+          "recover_flat_disc",
+          "complete_slot_recovery"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "pronged_socket": {
+        "summary": "Socket strip localization and slot fitting, plug grasping, prong alignment, and seated insertion.",
+        "query": [
+          "workspace_info",
+          "locate_component",
+          "fit_socket_slots",
+          "estimate_plug_yaw"
+        ],
+        "action": [
+          "measure_socket_strip",
+          "grasp_plug",
+          "insert_plug",
+          "seat_plug"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "keyed_slot": {
+        "summary": "Keyhole detection, flat blade measurement, hanging-blade tilt estimation, and aligned insertion.",
+        "query": [
+          "workspace_info",
+          "detect_keyhole",
+          "measure_flat_blade",
+          "estimate_blade_wrist",
+          "fit_hanging_blade"
+        ],
+        "action": [
+          "align_and_insert_blade"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "threaded_fastener": {
+        "summary": "Multi-view hex nut and bolt classification, flat-aligned grasping, and rotational threading.",
+        "query": [
+          "workspace_info",
+          "detect_fasteners_head",
+          "locate_in_box",
+          "merge_detections",
+          "classify_fasteners",
+          "measure_nut_wrist",
+          "plan_grasp_yaws"
+        ],
+        "action": [
+          "pick_nut",
+          "place_on_surface",
+          "thread_fastener"
+        ],
+        "inputs": {},
+        "initialization": []
+      }
+    }
+  },
+  "slot_and_hinge": {
+    "summary": "Vertical-slot appliance insertion and lever actuation, hinged enclosure closing and rack storage, and handled-vessel hook hanging.",
+    "default_mode": null,
+    "modes": {
+      "vertical_slot_appliance": {
+        "summary": "Vertical-slot appliance localization (wrist contour or head semantic), thin-slab grasping, slot seating, bimanual handover, and lever actuation.",
+        "query": [
+          "workspace_info",
+          "rough_head_locate",
+          "slab_geometry",
+          "locate_appliance_head"
+        ],
+        "action": [
+          "measure_appliance_wrist",
+          "actuate_lever",
+          "grasp_slab",
+          "front_grasp_slab",
+          "lift_slab",
+          "insert_slab",
+          "reseat_slab",
+          "handover_slab",
+          "measure_slot_target"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "hinged_enclosure": {
+        "summary": "Hinged clamshell closing, vertical rack alignment and insertion, and curved-band pivot hanging on a stand.",
+        "query": [
+          "workspace_info",
+          "detect_hinged_body",
+          "detect_vertical_rack_head",
+          "fit_vertical_rack",
+          "fit_stand",
+          "detect_curved_item",
+          "verify_curved_item"
+        ],
+        "action": [
+          "twist_hinged_lid",
+          "push_hinged_lid",
+          "carry_and_insert_body",
+          "close_lid_down",
+          "close_lid_sweep",
+          "pivot_hang_curved"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "hook_hanging": {
+        "summary": "Multi-hook rack fitting, handled-vessel detection and profile estimation, hook occupancy checks, and multi-approach hanging.",
+        "query": [
+          "workspace_info",
+          "detect_hook_rack",
+          "detect_vessels",
+          "estimate_vessel_profile",
+          "side_hook_occupied",
+          "front_hook_occupied"
+        ],
+        "action": [
+          "hang_on_side_hook",
+          "hang_angled_rim",
+          "hang_on_front_hook",
+          "return_vessel_to_surface",
+          "clear_arms"
+        ],
+        "inputs": {},
+        "initialization": []
+      }
+    }
+  },
+  "planar_manipulation": {
+    "summary": "2D tabletop polygon pose fitting, single- and dual-object planar reposing, straightedge alignment, and single/bimanual tabletop pushing.",
+    "default_mode": null,
+    "modes": {
+      "single_polygon_align": {
+        "summary": "2D planar polygon and target-pad silhouette fitting, pose error evaluation, and single-object goal alignment.",
+        "query": [
+          "workspace_info",
+          "detect_target_pad",
+          "detect_polygon_head",
+          "fit_polygon",
+          "pose_error",
+          "repose_grasp_options"
+        ],
+        "action": [
+          "repose_segment",
+          "clear_arm"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "dual_polygon_swap": {
+        "summary": "Dual colored planar polygon pose fitting, turn planning, pick-carry-place transfer, and iterative pose refinement.",
+        "query": [
+          "workspace_info",
+          "fit_colored_polygon",
+          "detect_colored_pair",
+          "plan_planar_turn",
+          "verify_planar_pose"
+        ],
+        "action": [
+          "pick_polygon",
+          "carry_polygon",
+          "put_down_polygon",
+          "place_and_refine",
+          "correct_polygon_pose"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "straightedge_align": {
+        "summary": "Rigid straightedge localization and coordinated pushing to align multiple tabletop blocks along one line.",
+        "query": [
+          "workspace_info",
+          "locate_rigid_item",
+          "project_pixel_to_plane"
+        ],
+        "action": [
+          "align_with_straightedge"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "tabletop_push": {
+        "summary": "Single-arm and bimanual tabletop pushing, axis-aligned nudging, and upright object relocation.",
+        "query": [
+          "workspace_info",
+          "detect_target_mat",
+          "detect_compact_slider",
+          "measure_tall_base"
+        ],
+        "action": [
+          "push_planar",
+          "bimanual_push",
+          "push_along_axis",
+          "grasp_upright_item",
+          "place_upright_item",
+          "handover_upright_item",
+          "correct_upright_pose",
+          "align_compact_slider",
+          "reposition_upright_device",
+          "locate_tall_item",
+          "detect_upright_device",
+          "detect_wide_panel"
+        ],
+        "inputs": {},
+        "initialization": []
+      }
+    }
+  },
+  "pouring": {
+    "summary": "Vessel localization, clearance-checked pour trajectory planning, controlled liquid and granular pouring, and spilled-particle retrieval.",
+    "default_mode": null,
+    "modes": {
+      "vessel_pouring": {
+        "summary": "Single-vessel localization, cylindrical bottle fitting, and controlled liquid pouring into a target cup.",
+        "query": [
+          "workspace_info",
+          "fit_source_vessel",
+          "locate_best"
+        ],
+        "action": [
+          "pour_vessel"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "color_matched_pouring": {
+        "summary": "Color-indexed multi-vessel identification, grasping, controlled liquid pouring, and set-down.",
+        "query": [
+          "workspace_info",
+          "identify_labeled_vessels"
+        ],
+        "action": [
+          "grasp_vessel",
+          "execute_pour",
+          "put_down_vessel"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "granular": {
+        "summary": "Cup and narrow-mouth vessel fitting, joint grasp-and-pour clearance planning, granular pouring, and spilled-sphere recovery.",
+        "query": [
+          "workspace_info",
+          "mask_center",
+          "detect_target_vessel",
+          "detect_spilled_spheres",
+          "find_sphere_candidates",
+          "plan_pour_trajectory",
+          "select_pour_plan"
+        ],
+        "action": [
+          "measure_from_above",
+          "refine_vessel_pose",
+          "retrieve_sphere",
+          "pour_granular"
+        ],
+        "inputs": {},
+        "initialization": []
+      }
+    }
+  },
+  "dynamic_interception": {
+    "summary": "Moving-belt background modeling, reference-sample matching, trajectory prediction, dynamic interception grasping, and carrier delivery.",
+    "default_mode": null,
+    "modes": {
+      "matched_intercept": {
+        "summary": "Reference-object reading, moving-belt target tracking, predictive top/side interception, and lift verification.",
+        "query": [
+          "workspace_info",
+          "read_reference",
+          "set_reference",
+          "segment_object",
+          "locate_object",
+          "evaluate_candidate",
+          "measure_moving_target",
+          "grasp_profile",
+          "is_held"
+        ],
+        "action": [
+          "wait_for_target",
+          "attempt_intercept",
+          "attempt_side_torso",
+          "lift_acquired",
+          "side_intercept_vessel"
+        ],
+        "inputs": {},
+        "initialization": [
+          "read_reference",
+          "set_reference"
+        ]
+      },
+      "basket_intercept": {
+        "summary": "Reference-board feature matching, moving-belt tracking, carrier basket handling, and in-basket delivery.",
+        "query": [
+          "workspace_info",
+          "capture_reference_board",
+          "detect_carrier_bar",
+          "scan_belt",
+          "active_tracks",
+          "update_background"
+        ],
+        "action": [
+          "grasp_carrier",
+          "fit_carrier_box",
+          "intercept_track",
+          "deliver_to_carrier",
+          "lower_into_carrier"
+        ],
+        "inputs": {},
+        "initialization": [
+          "capture_reference_board"
+        ]
+      }
+    }
+  },
+  "contact_actuation": {
+    "summary": "Periodic plunger/button press cycling, clamped block exchange, handheld striker targeting, and thin-tile manipulation.",
+    "default_mode": null,
+    "modes": {
+      "plunger_cycling": {
+        "summary": "Indicator-card visual reading, plunger-cap gripping, armed vertical press cycles, and clean release.",
+        "query": [
+          "workspace_info",
+          "read_indicator_card",
+          "aggregate_readings",
+          "home_clearance"
+        ],
+        "action": [
+          "grip_plunger",
+          "cycle_press",
+          "release_plunger",
+          "hold_plunger"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "clamped_exchange": {
+        "summary": "Tabletop block exchange coordinated with spring-cap holding, clamping, and wedge positioning.",
+        "query": [
+          "workspace_info",
+          "detect_blocks_head",
+          "detect_mat_region",
+          "home_clearance"
+        ],
+        "action": [
+          "pick_block",
+          "place_block",
+          "grip_cap",
+          "raise_cap",
+          "lower_cap",
+          "release_cap",
+          "prepare_clamp",
+          "apply_clamp",
+          "place_wedge_block"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "tool_striking": {
+        "summary": "Linear bar-array frame calibration, striker tool acquisition, and precise vertical key striking.",
+        "query": [
+          "workspace_info",
+          "calibrate_bar_frame",
+          "target_bar_point",
+          "plan_strike"
+        ],
+        "action": [
+          "acquire_striker",
+          "strike_target"
+        ],
+        "inputs": {
+          "working_arm": "left"
+        },
+        "initialization": [
+          "calibrate_bar_frame"
+        ]
+      },
+      "thin_block_flip": {
+        "summary": "Row-aligned thin rectangular slab exposure, extraction, and upright standing placement.",
+        "query": [
+          "workspace_info",
+          "region_difference",
+          "box_pixel_bounds"
+        ],
+        "action": [
+          "expose_slab",
+          "draw_slab",
+          "stand_slab"
+        ],
+        "inputs": {},
+        "initialization": []
+      }
+    }
+  },
+  "grid_and_glyph": {
+    "summary": "Surface glyph/symbol recognition, multi-pad placement, grid-board piece manipulation, and post-placement visual verification.",
+    "default_mode": null,
+    "modes": {
+      "glyph_ordering": {
+        "summary": "Tabletop glyph-block detection and classification, multi-pad occupancy planning, handover, and pad verification.",
+        "query": [
+          "workspace_info",
+          "is_certain",
+          "compute_occupancy",
+          "find_free_spot"
+        ],
+        "action": [
+          "pick_glyph",
+          "place_glyph",
+          "place_and_verify",
+          "handover_glyph",
+          "read_scene",
+          "close_inspect",
+          "verify_pad"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "symbolic_grid": {
+        "summary": "Dual-view rectified glyph and circular token recognition, grid placement, and iterative alignment correction.",
+        "query": [
+          "workspace_info",
+          "analyze_frame",
+          "fuse_pad_views"
+        ],
+        "action": [
+          "inspect_wrist",
+          "pick_glyph_block",
+          "pick_token",
+          "place_item",
+          "verify_and_nudge",
+          "read_scene"
+        ],
+        "inputs": {},
+        "initialization": []
+      },
+      "board_grid": {
+        "summary": "3x3 board cell-difference detection, ring/token pickup, and precision cell placement.",
+        "query": [
+          "workspace_info",
+          "estimate_piece_wrist",
+          "measure_cell_offset",
+          "detect_cell_changes"
+        ],
+        "action": [
+          "pick_piece",
+          "place_in_cell"
+        ],
+        "inputs": {},
+        "initialization": []
+      }
+    }
+  },
+  "deformable_folding": {
+    "summary": "Planar deformable fabric contour measurement, lateral flap folding, longitudinal folding, and partial-fold correction.",
+    "default_mode": "planar_fabric",
+    "modes": {
+      "planar_fabric": {
+        "summary": "Top-down fabric silhouette measurement, lateral flap folding, longitudinal body folding, and partial-fold recovery.",
+        "query": [
+          "workspace_info",
+          "measure_fabric",
+          "required_fold_rise",
+          "measure_side_extents"
+        ],
+        "action": [
+          "fold_lateral_flap",
+          "fold_longitudinal",
+          "pull_partial_fold",
+          "refold_edge",
+          "park_arm"
+        ],
+        "inputs": {},
+        "initialization": []
+      }
+    }
+  }
+}

@@ -27,21 +27,26 @@ class RobotAPI(ProgramFlowAPI, GeometryAPI):
         return await self._tools.robot_execute(wire({'method': method, 'arguments': arguments}))
 
     async def skills(self):
-        """List reusable PyRUA libraries, query/action functions and required inputs.
-        Group names identify manipulation methods, not benchmark task routers.
+        """List reusable manipulation skill libraries, their geometric modes,
+        query/action functions, and optional/required inputs.
         """
         return await self._query('skills', {})
 
-    async def open_library(self, group: str, *, inputs: dict | None = None):
-        """Create an episode-local library context with explicit model/selection inputs.
-        Returns library id and exact original function signatures. Initialization is
-        read-only. Keep this context across operations so original internal state survives.
+    async def open_library(self, group: str, mode: str | None = None, *, inputs: dict | None = None):
+        """Create an episode-local skill library context for the chosen domain and mode.
+        mode may be passed positionally, by keyword, or inside inputs={'mode': ...};
+        it may be omitted for single-mode libraries. Returns library id, exact function
+        signatures/docstrings, and public state keys. Initialization is read-only.
+        Keep this context across operations so internal geometric fits and recovery state survive.
         """
-        return await self._query('open_library', {'group': group, 'inputs': inputs or {}})
+        payload = {'group': group, 'inputs': inputs or {}}
+        if mode is not None:
+            payload['mode'] = mode
+        return await self._query('open_library', payload)
 
     async def inspect(self, library: str, function: str, **arguments):
         """Call a listed read-only library function. Returns {ref,value,returned_at_native_step,source_native_step}.
-        value is a readable summary; ref preserves original Python types and arrays in
+        value is a readable summary; ref preserves typed Python values and arrays in
         the host. Physical actions are refused on this path. Use perform for active views.
         """
         return await self._query('inspect', {'library': library, 'function': function, 'arguments': arguments})
@@ -55,12 +60,13 @@ class RobotAPI(ProgramFlowAPI, GeometryAPI):
         return {'$ref': reference['$ref'], 'path': [*reference.get('path', []), *path]}
 
     async def read_value(self, reference: dict):
-        """Read a selected original host value and its current readable summary."""
+        """Read a selected host value and its current readable summary."""
         return await self._query('read_value', {'reference': reference})
 
     async def library_value(self, library: str, name: str):
-        """Read a public library data value listed by open_library, such as surveyed
-        candidates or nominal models. This reads retained state, not a new measurement; source_native_step is unknown unless the original value records its own provenance.
+        """Read a public library state value listed by open_library (or call workspace_info).
+        This reads retained state or nominal defaults, not a new measurement; source_native_step
+        is unknown unless the value records its own provenance.
         """
         return await self._query('library_value', {'library': library, 'name': name})
 
@@ -69,7 +75,7 @@ class RobotAPI(ProgramFlowAPI, GeometryAPI):
                         anchors: list[dict], max_actions: int, preserve: list[str] | None = None,
                         constraints: dict | None = None, watch: dict | None = None,
                         depends_on: list[dict] | None = None):
-        """Create/revise an Effect Thread and one executable original capability call.
+        """Create/revise an Effect Thread and one executable skill call.
         objects names the selected instances and roles; anchors identifies their original
         image evidence. arguments uses the library's exact signature and host references.
         constraints accepts arms=[left,right]; preserve records other intentions, not
@@ -84,8 +90,8 @@ class RobotAPI(ProgramFlowAPI, GeometryAPI):
             **({} if depends_on is None else {'depends_on': depends_on})}))
 
     async def perform(self, operation: dict):
-        """Execute the original capability once under this thread revision. Returns
-        execution, original result {ref,value,returned_at_native_step,source_native_step}, and effect evidence status.
+        """Execute the bound skill operation once under this thread revision. Returns
+        execution, result {ref,value,returned_at_native_step,source_native_step}, and effect evidence status.
         Normal return means the function returned, not that the physical goal is proven.
         Inspect native results and images; branch or handoff when a new decision is needed.
         No automatic replay, release or home on failure; earlier physical actions remain.
@@ -162,24 +168,24 @@ class RobotAPI(ProgramFlowAPI, GeometryAPI):
 
     async def move_to(self, xyz, *, arm: str = 'right', gripper: int = 0,
                       pitch=None, yaw=None, roll=None, path: str = 'auto', max_actions: int):
-        """Original PyRUA TCP motion. Positions metres, angles degrees; gripper commands
-        CLOSE=1, OPEN=-1, KEEP=0. The original result retains reached/IK/residual fields.
-        max_actions is the host allowance, not a change to the original planner.
+        """Cartesian TCP motion primitive. Positions in metres, angles in degrees; gripper commands
+        CLOSE=1, OPEN=-1, KEEP=0. The returned result retains reached/IK/residual fields.
+        max_actions is the host action allowance.
         """
         return await self._execute('native_execute', {'function': 'move_to',
             'arguments': {'xyz': xyz, 'arm': arm, 'gripper': gripper, 'pitch': pitch,
                           'yaw': yaw, 'roll': roll, 'path': path}, 'max_actions': max_actions})
 
     async def set_gripper(self, arm: str, gripper: int, *, opening=None, max_actions: int = 25):
-        """Original full-stroke gripper primitive. Commands: CLOSE=1, OPEN=-1, KEEP=0.
-        Optional opening is measured-normalized 0..1. Holding is upstream feedback,
+        """Full-stroke gripper control primitive. Commands: CLOSE=1, OPEN=-1, KEEP=0.
+        Optional opening is normalized 0..1. Holding is upstream feedback,
         not independently confirmed object retention.
         """
         return await self._execute('native_execute', {'function': 'set_gripper',
             'arguments': {'arm': arm, 'gripper': gripper, 'opening': opening}, 'max_actions': max_actions})
 
     async def home(self, arm: str = 'both', *, max_actions: int = 50):
-        """Original joint-space return to the episode starting pose; no automatic retry."""
+        """Joint-space return to the episode starting pose; no automatic retry."""
         return await self._execute('native_execute', {'function': 'home',
             'arguments': {'arm': arm}, 'max_actions': max_actions})
 

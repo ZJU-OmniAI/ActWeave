@@ -1,14 +1,14 @@
+import importlib
 import inspect
 import json
 import math
-import time
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 
 import numpy as np
 
 
-ROOT = Path(__file__).resolve().parents[1] / 'pyrua_operations'
+ROOT = Path(__file__).resolve().parents[1] / 'manipulation_skills'
 CATALOG = json.loads((ROOT / 'catalog.json').read_text())
 
 
@@ -80,49 +80,98 @@ class Libraries:
             self.output_lines.clear()
             self.environment.evidence.emit('capability_output', {'text': text})
 
-    def open(self, group, inputs):
+    def _resolve_mode(self, group, mode, inputs):
+        if group not in CATALOG:
+            valid = ', '.join(sorted(CATALOG))
+            raise ValueError(f'Unknown skill library {group!r}; choose one of: {valid}')
         spec = CATALOG[group]
-        if set(inputs) - set(spec['inputs']):
-            raise ValueError('Unknown library input')
-        missing = [name for name, default in spec['inputs'].items() if default is None and name not in inputs]
+        clean_inputs = dict(inputs or {})
+        if mode is None and 'mode' in clean_inputs:
+            mode = clean_inputs.pop('mode')
+        elif 'mode' in clean_inputs:
+            if clean_inputs['mode'] != mode:
+                raise ValueError('Conflicting mode argument and inputs["mode"]')
+            clean_inputs.pop('mode')
+        if mode is None:
+            mode = spec.get('default_mode')
+        if mode is None or mode not in spec['modes']:
+            valid = ', '.join(sorted(spec['modes']))
+            raise ValueError(f'Select a valid mode for {group!r}: {valid}')
+        return mode, spec['modes'][mode], clean_inputs
+
+    def open(self, group, inputs=None, mode=None):
+        selected, mode_spec, clean_inputs = self._resolve_mode(group, mode, inputs)
+        if set(clean_inputs) - set(mode_spec['inputs']):
+            unknown = ', '.join(sorted(set(clean_inputs) - set(mode_spec['inputs'])))
+            raise ValueError('Unknown library input(s): ' + unknown)
+        missing = [name for name, default in mode_spec['inputs'].items() if default is None and name not in clean_inputs]
         if missing:
             raise ValueError('Required library inputs: ' + ', '.join(missing))
-        namespace = self.load(group, self.values.resolve({**spec['inputs'], **inputs}))
-        key = group + '_' + str(len(self.contexts) + 1)
-        self.contexts[key] = (group, namespace)
+        resolved_inputs = self.values.resolve({**mode_spec['inputs'], **clean_inputs})
+        session = self.load(group, selected, resolved_inputs)
+        key = f'{group}_{selected}_{len(self.contexts) + 1}'
+        self.contexts[key] = (group, selected, session)
         functions = {}
-        for kind in ('query', 'action'):
-            for name in spec[kind]:
-                fn = namespace[name]
-                functions[name] = {'kind': kind, 'signature': str(inspect.signature(fn)),
-                                   'description': inspect.getdoc(fn)}
-        return {'library': key, 'group': group, 'functions': functions,
-                'initialization': spec.get('initialization', []),
-                'values': [name for name, value in namespace.items()
-                           if not name.startswith('_') and not callable(value) and name not in ('robo', 'np', 'math', 'time', 'cv2', 're')]}
+        for kind, bucket in (('query', 'queries'), ('action', 'actions')):
+            for name in mode_spec[kind]:
+                fn = session[bucket][name]
+                functions[name] = {
+                    'kind': kind,
+                    'signature': str(inspect.signature(fn)),
+                    'description': inspect.getdoc(fn),
+                }
+        return {
+            'library': key,
+            'group': group,
+            'mode': selected,
+            'summary': mode_spec['summary'],
+            'functions': functions,
+            'initialization': mode_spec.get('initialization', []),
+            'values': sorted(session['values'].keys()),
+        }
 
-    def load(self, group, inputs):
-        namespace = {'__name__': 'pyrua_operations.' + group, 'robo': self.robot, 'print': self.print,
-                     'np': np, 'math': math, 'time': time,
-                     **inputs}
-        if group == 'conveyor':
-            namespace['_cup'] = self.load('basket', {})
-        source = ROOT / (group + '.py')
+    def load(self, group, mode, inputs):
+        module = importlib.import_module('manipulation_skills.' + group)
         try:
-            exec(compile(source.read_text(), str(source), 'exec'), namespace)
+            return module.open_mode(mode, self.robot, self.print, inputs)
         finally:
             self.flush_output()
-        return namespace
 
     def function(self, context, function, kind):
-        group, namespace = self.contexts[context]
-        if function not in CATALOG[group][kind]:
-            raise ValueError('Function is not a public ' + kind + ' in ' + group)
-        return namespace[function]
+        group, mode, session = self.contexts[context]
+        mode_spec = CATALOG[group]['modes'][mode]
+        if function not in mode_spec[kind]:
+            raise ValueError(f'Function {function!r} is not a public {kind} in {group}.{mode}')
+        bucket = 'queries' if kind == 'query' else 'actions'
+        return session[bucket][function]
+
+    def value(self, context, name):
+        group, mode, session = self.contexts[context]
+        if name not in session['values']:
+            valid = ', '.join(sorted(session['values']))
+            raise ValueError(f'Unknown library value {name!r} in {group}.{mode}; available: {valid}')
+        getter = session['values'][name]
+        return getter() if callable(getter) else getter
+
+    _MATRIX_ARGS = frozenset({'K', 'E', 'T', 'Kh', 'Eh', 'KH', 'EH'})
+    _IMAGE_ARGS = frozenset({'im', 'img', 'im_ref', 'image', 'frame'})
+
+    @classmethod
+    def _coerce_arguments(cls, arguments):
+        coerced = {}
+        for key, value in arguments.items():
+            if isinstance(value, list):
+                if key in cls._MATRIX_ARGS:
+                    value = np.asarray(value, dtype=float)
+                elif (key in cls._IMAGE_ARGS and value and isinstance(value[0], list)
+                      and value[0] and isinstance(value[0][0], list)):
+                    value = np.asarray(value, dtype=np.uint8)
+            coerced[key] = value
+        return coerced
 
     def call(self, context, function, arguments, kind):
         fn = self.function(context, function, kind)
-        arguments = self.values.resolve(arguments)
+        arguments = self._coerce_arguments(self.values.resolve(arguments))
         inspect.signature(fn).bind(**arguments)
         try:
             value = fn(**arguments)

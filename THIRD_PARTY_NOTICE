@@ -2,4 +2,4 @@ PyRUA-Lean / PyRUA-RSI
 Copyright 2026 PyRUA-Lean Contributors.
 Source: https://github.com/DAGroup-PKU/PyRUA-Lean
 Revision: e754cf43c822b91f4728777a78071fa4e012c371
-The RoboDojo Python API, primitives, kinematics, and RGB geometry in python/pyrualean are reused with a local occlusion geometry fix in robodojo_tools.py. Composable operations are extracted from the original PyRUA_RSI programs; changed files identify their source and adaptations. The Apache-2.0 license and upstream notice are in licenses/. ActWeave supplies the host transport, operation boundaries, and Effect Thread orchestration.
+The RoboDojo Python API, primitives, kinematics, and RGB geometry in python/pyrualean are reused with a local occlusion geometry fix in robodojo_tools.py. Reusable manipulation skill controllers in python/manipulation_skills are extracted and reorganized from upstream PyRUA-Lean / PyRUA-RSI components. Apache-2.0 LICENSE and applicable upstream NOTICE are included in licenses/PyRUA-Lean.*. ActWeave supplies the host transport, operation boundaries, and Effect Thread orchestration.

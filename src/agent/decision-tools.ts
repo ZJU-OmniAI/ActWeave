@@ -30,7 +30,7 @@ export function registerDecisionTools(tool:Register,evidence:EpisodeEvidence,tra
   const snapshots=[evidence.snapshot(a.step??-1,cameraNames(a.cameras??publicCameras))];
   return {snapshots,images:a.display===false?[]:await presentation.pictures(snapshots),source:'Public observations and calibration at the same recorded step; no object truth'};
  },presentation.render);
- tool('operation_record','Create or revise an executable Effect Thread over a reused PyRUA capability. Astra selects objects, arguments, goals and order.',{
+ tool('operation_record','Create or revise an executable Effect Thread over a manipulation skill library call. Astra selects objects, arguments, goals and order.',{
   id,library:{type:'string',required:true},function:{type:'string',required:true},arguments:{type:'object',additionalProperties:true,required:true},
   objects:{type:'object',additionalProperties:true,required:true},basis:{type:'string',required:true},goal:{type:'string',required:true},expected:{type:'string',required:true},
   preserve:{type:'array',items:{type:'string'},required:true},anchors:{type:'array',items:{type:'object',additionalProperties:true},required:true},
