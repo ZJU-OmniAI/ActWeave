@@ -45,7 +45,7 @@ main{margin-left:var(--rail-width);padding:0 64px;max-width:1570px}
 .figure-left{float:left;margin-left:0;margin-right:44px}
 .intro-concept{padding-top:10px}
 .intro-concept h2{padding-top:20px}
-.project-links{display:flex;align-items:center;gap:24px;margin-top:28px}
+.project-links{display:flex;flex-wrap:wrap;align-items:center;gap:24px;margin-top:28px}
 .tilt-surface{transform-style:preserve-3d;transition:translate .35s,box-shadow .35s,border-color .35s}
 .tilt-surface:hover,.tilt-surface:focus-visible{translate:0 -7px;box-shadow:var(--shadow);position:relative;z-index:2}
 .content-section{padding:68px 0 78px;border-top:1px solid var(--border)}
