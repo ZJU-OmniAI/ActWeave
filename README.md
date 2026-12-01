@@ -7,6 +7,7 @@
 <p align="center"><strong>Effect-Threaded Programming for Embodied Control</strong></p>
 
 <p align="center">
+  <a href="docs/ActWeave_Technical_Report.pdf">Technical Report</a> &middot;
   <a href="#overview">Overview</a> &middot;
   <a href="#method">Method</a> &middot;
   <a href="#results">Results</a> &middot;
