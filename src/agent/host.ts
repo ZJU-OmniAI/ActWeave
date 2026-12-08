@@ -63,7 +63,7 @@ export async function runAgent(robot:Robot,root:string,config:AgentRuntime) {
   return assembly;
  });
  ctx.plugin(Pi,{providers:{evo:{api:'openai-completions',apiKeyEnv:'OPENAI_API_KEY',baseURL:process.env.OPENAI_BASE_URL,maxRequestImageBytes:Number.MAX_SAFE_INTEGER,requestImagePixelBudget:Number.MAX_SAFE_INTEGER,requestImageMaxBytes:Number.MAX_SAFE_INTEGER,
-  timeoutMs:(config.apiRequestSeconds+30)*1000,streamIdleTimeoutMs:(config.apiRequestSeconds+30)*1000,retryPolicy:{mode:'normal',maxRetries:0},models:[{id:config.model,name:config.model,contextWindow:262144,maxTokens:config.maxTokens,input:['text','image'],reasoningEfforts:{high:'high'}}]}}});
+  timeoutMs:(config.apiRequestSeconds+30)*1000,streamIdleTimeoutMs:(config.apiRequestSeconds+30)*1000,retryPolicy:{mode:'normal',maxRetries:0},models:[{id:config.model,name:config.model,contextWindow:262144,maxTokens:config.maxTokens,input:['text','image'],reasoningEfforts:{low:'low',medium:'medium',high:'high',xhigh:'xhigh',max:'max'}}]}}});
  ctx.plugin(Agent);
  ctx.plugin(Persistence,{root:path.join(episode.directory,'sessions'),compression:'zstd'});
  ctx.plugin(Loop,{agents:[],maxParallelToolCalls:1});
