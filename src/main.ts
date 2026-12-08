@@ -47,6 +47,7 @@ async function observe(data:any) {
  } else await entry.episode.update(data);
 }
 const server=createServer(async(req,res)=>{
+ res.setHeader('connection','close');
  try {
   let body='';for await(const chunk of req)body+=chunk;
   const data=body?JSON.parse(body):{};let result:any={ok:true};
